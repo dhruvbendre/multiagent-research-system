@@ -82,3 +82,11 @@ def test_scrape_url_reports_http_errors():
     resp.status_code, resp._content = 403, b"<p>Access denied</p>"
     with patch("requests.get", return_value=resp):
         assert "could not scrape" in tools.scrape_url.invoke("https://example.com")
+
+
+def test_reader_gets_urls_even_when_summary_hides_them():
+    result = {"messages": [
+        SimpleNamespace(type="tool", content="Title: A\nURL: https://a.example\nSnippet: x"),
+        SimpleNamespace(type="ai", content="long summary " * 200 + "https://late.example"),
+    ]}
+    assert "https://a.example" in agents.reader_request("bikes", result)

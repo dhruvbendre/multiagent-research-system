@@ -375,7 +375,7 @@ if st.session_state.running:
             raise RuntimeError("GROQ_API_KEY is missing. Add it to the app's secrets.")
 
         # Imported here because langchain takes seconds to load; the page shows first.
-        from agents import build_reader_agent, build_search_agent, writer_chain, critic_chain
+        from agents import build_reader_agent, build_search_agent, reader_request, writer_chain, critic_chain
 
         # ---- Stage 1: search agent ----
         search_agent = build_search_agent()
@@ -388,16 +388,7 @@ if st.session_state.running:
         # ---- Stage 2: reader agent ----
         reader_agent = build_reader_agent()
         reader_result = reader_agent.invoke(
-            {
-                "messages": [
-                    (
-                        "user",
-                        f"Based on the following search results about '{topic}', "
-                        f"pick the most relevant URL and scrape it for deeper content.\n\n"
-                        f"Search Results:\n{st.session_state.search_results[:800]}",
-                    )
-                ]
-            }
+            {"messages": [("user", reader_request(topic, search_result))]}
         )
         st.session_state.scraped_content = reader_result["messages"][-1].content
         draw(2)

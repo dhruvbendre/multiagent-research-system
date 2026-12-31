@@ -1,4 +1,4 @@
-from agents import build_reader_agent,build_search_agent,writer_chain,critic_chain
+from agents import build_reader_agent,build_search_agent,reader_request,writer_chain,critic_chain
 
 def run_research_pipeline(topic :str)-> str:
 
@@ -26,11 +26,7 @@ def run_research_pipeline(topic :str)-> str:
     reader_agent = build_reader_agent()
     
     reader_results = reader_agent.invoke({
-         "messages": [("user",
-            f"Based on the following search results about '{topic}', "
-            f"pick the most relevant URL and scrape it for deeper content.\n\n"
-            f"Search Results:\n{state['search_results'][:800]}"
-        )]
+         "messages": [("user", reader_request(topic, search_result))]
     })
 
     state['scraped_content'] = reader_results['messages'][-1].content
