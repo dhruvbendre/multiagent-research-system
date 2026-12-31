@@ -4,4 +4,5 @@
 *.pyc
 __pycache__/
 venv/
-.streamlit/
+.streamlit/*
+!.streamlit/config.toml
