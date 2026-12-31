@@ -407,7 +407,11 @@ if st.session_state.running:
 
     except Exception as exc:
         # Shown after the rerun below, which would wipe anything drawn here.
-        st.session_state.run_error = (str(exc), traceback.format_exc())
+        message = str(exc)
+        if getattr(exc, "status_code", None) == 429:
+            message = "Groq's usage limit was reached. Wait a minute, then run it again."
+        trace = re.sub(r"org_\w+", "org_[hidden]", traceback.format_exc())
+        st.session_state.run_error = (message, trace)
 
     st.session_state.running = False
     st.rerun()
