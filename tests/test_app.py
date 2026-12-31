@@ -90,3 +90,12 @@ def test_reader_gets_urls_even_when_summary_hides_them():
         SimpleNamespace(type="ai", content="long summary " * 200 + "https://late.example"),
     ]}
     assert "https://a.example" in agents.reader_request("bikes", result)
+
+
+def test_rate_limit_message_is_friendly_and_hides_org_id():
+    error = RuntimeError("429 in organization org_secret123")
+    error.status_code = 429
+    with patch("agents.build_search_agent", fake_agent(error=error)):
+        at = click_run()
+    assert "usage limit" in at.error[0].value
+    assert "org_secret123" not in at.error[0].value + at.code[0].value

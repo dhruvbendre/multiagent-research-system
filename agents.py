@@ -11,6 +11,10 @@ llm = ChatGroq(
     model="openai/gpt-oss-120b",
     temperature=0,
     timeout=60,
+    # Groq's free tier allows 8,000 tokens a minute and one run can use more, so
+    # keep reasoning short and wait out rate limits (the client honours Retry-After).
+    reasoning_effort="low",
+    max_retries=6,
     )
 
 def build_search_agent():
