@@ -25,6 +25,19 @@ def build_reader_agent():
         tools=[scrape_url]
     )
 
+def reader_request(topic, search_result):
+    """Build the reader's prompt from the raw search hits, which always carry the URLs.
+
+    The search agent's own summary often puts its links last or drops them.
+    """
+    messages = search_result["messages"]
+    hits = "\n".join(m.content for m in messages if getattr(m, "type", "") == "tool")
+    return (
+        f"Based on the following search results about '{topic}', "
+        f"pick the most relevant URL and scrape it for deeper content.\n\n"
+        f"Search Results:\n{(hits or messages[-1].content)[:6000]}"
+    )
+
 #writer_chain
 
 writer_prompt = ChatPromptTemplate.from_messages([
