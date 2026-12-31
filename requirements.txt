@@ -1,51 +1,15 @@
+# UI
+streamlit==1.69.0
 
-streamlit
-# ================================
-# Core LLM & Agent Framework
-# ================================
-langchain
-langchain-core
-langchain-community
-langchain-openai
-langchain-groq
-langgraph
+# LLM and agents
+langchain==1.7.1
+langchain-core==1.9.8
+langchain-groq==1.2.1
 
-# ================================
-# groq
-# ================================
-groq
+# Web search and scraping
+tavily-python==0.8.5
+beautifulsoup4==4.15.0
+requests==2.34.2
 
-# ================================
-# Web Search
-# ================================
-tavily-python
-langchain-tavily
-
-# ================================
-# Web Scraping
-# ================================
-beautifulsoup4
-requests
-lxml
-
-# ================================
-# Frontend
-# ================================
-streamlit
-
-# ================================
-# Environment Variables
-# ================================
-python-dotenv
-
-# ================================
-# Data Validation & Utilities
-# ================================
-pydantic
-typing-extensions
-
-# ================================
-# Async HTTP Support
-# ================================
-httpx
-aiohttp
+# Local .env files
+python-dotenv==1.2.5

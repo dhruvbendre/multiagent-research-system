@@ -1,0 +1,3 @@
+# The page CSS is black, so the light theme makes alerts and placeholders unreadable.
+[theme]
+base = "dark"

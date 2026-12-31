@@ -6,13 +6,14 @@ Runs the same 4-stage pipeline as pipeline.py (search agent -> reader agent
 it completes, instead of blocking on one long spinner.
 """
 
+import os
 import re
-import time
 import traceback
 
 import streamlit as st
+from dotenv import load_dotenv
 
-from agents import build_reader_agent, build_search_agent, writer_chain, critic_chain
+load_dotenv()
 
 
 # --------------------------------------------------------------------------
@@ -100,7 +101,7 @@ p, li, span, label, div { color: var(--ink) !important; }
     position: relative;
 }
 .stickercard.dim {
-    opacity: 0.3;
+    opacity: 0.75;
     box-shadow: none;
     border-style: dashed;
 }
@@ -122,7 +123,7 @@ p, li, span, label, div { color: var(--ink) !important; }
 }
 .tab.moss { background: var(--moss); color: #ffffff !important; }
 .tab.brick { background: var(--brick); color: #ffffff !important; }
-.tab.dim-tab { background: #262626; color: #737373; box-shadow: none; border-style: dashed; }
+.tab.dim-tab { background: #262626; color: #e0e0e0 !important; box-shadow: none; border-style: dashed; }
 
 .stage-heading {
     font-family: 'Space Grotesk', sans-serif;
@@ -133,10 +134,10 @@ p, li, span, label, div { color: var(--ink) !important; }
 .stage-body {
     font-size: 0.94rem;
     line-height: 1.55;
-    white-space: pre-wrap;
 }
+.stage-body p { white-space: pre-wrap; }
 .stage-body a { color: var(--brick); }
-.stage-body em { color: #888888 !important; }
+.stage-body em { color: #b0b0b0 !important; }
 
 .score-badge {
     display: inline-block;
@@ -232,13 +233,16 @@ def render_card(number: str, label: str, color_class: str, heading: str, body: s
     tab_cls = f"tab dim-tab" if dim else f"tab {color_class}"
     body_html = body if body else "<em>Waiting for its turn...</em>"
     st.markdown(
-        f"""
-        <div class="{card_cls}">
-            <div class="{tab_cls}">{number} · {label}</div>
-            <div class="stage-heading">{heading}</div>
-            <div class="stage-body">{body_html}</div>
-        </div>
-        """,
+        # The blank lines let Markdown in the body render; indenting would make it code.
+        f"""<div class="{card_cls}">
+<div class="{tab_cls}">{number} · {label}</div>
+<div class="stage-heading">{heading}</div>
+<div class="stage-body">
+
+{body_html}
+
+</div>
+</div>""",
         unsafe_allow_html=True,
     )
 
@@ -267,6 +271,7 @@ defaults = {
     "feedback": "",
     "running": False,
     "topic_run": "",
+    "run_error": None,       # (message, traceback) from the last failed run
 }
 for key, val in defaults.items():
     if key not in st.session_state:
@@ -308,7 +313,7 @@ with input_col:
 with button_col:
     run_clicked = st.button(
         "Run 🔎",
-        use_container_width=True,
+        width="stretch",
         disabled=st.session_state.running,
     )
 
@@ -328,6 +333,7 @@ if run_clicked:
         st.session_state.scraped_content = ""
         st.session_state.report = ""
         st.session_state.feedback = ""
+        st.session_state.run_error = None
         st.rerun()
 
 if st.session_state.running:
@@ -340,13 +346,13 @@ if st.session_state.running:
             render_card(
                 "01", "Search Agent", "moss",
                 "Scouting sources",
-                escape_for_html(st.session_state.search_results)[:1200] if stage >= 1 else "",
+                escape_for_html(st.session_state.search_results[:1200]) if stage >= 1 else "",
                 dim=(stage < 1),
             )
             render_card(
                 "02", "Reader Agent", "moss",
                 "Scraping the top result",
-                escape_for_html(st.session_state.scraped_content)[:1200] if stage >= 2 else "",
+                escape_for_html(st.session_state.scraped_content[:1200]) if stage >= 2 else "",
                 dim=(stage < 2),
             )
             render_card(
@@ -355,7 +361,7 @@ if st.session_state.running:
                 dim=(stage < 3),
             )
             score = extract_score(st.session_state.feedback) if stage >= 4 else ""
-            score_html = f'<div class="score-badge">{score}</div>' if score else ""
+            score_html = f'<div class="score-badge">{score}</div>\n\n' if score else ""
             render_card(
                 "04", "Critic", "brick", "Verdict",
                 (score_html + escape_for_html(st.session_state.feedback)) if stage >= 4 else "",
@@ -365,6 +371,12 @@ if st.session_state.running:
     draw(0)
 
     try:
+        if not os.getenv("GROQ_API_KEY"):
+            raise RuntimeError("GROQ_API_KEY is missing. Add it to the app's secrets.")
+
+        # Imported here because langchain takes seconds to load; the page shows first.
+        from agents import build_reader_agent, build_search_agent, writer_chain, critic_chain
+
         # ---- Stage 1: search agent ----
         search_agent = build_search_agent()
         search_result = search_agent.invoke(
@@ -403,15 +415,19 @@ if st.session_state.running:
         draw(4)
 
     except Exception as exc:
-        st.error(f"Pipeline stopped: {exc}")
-        with st.expander("Full traceback"):
-            st.code(traceback.format_exc())
+        # Shown after the rerun below, which would wipe anything drawn here.
+        st.session_state.run_error = (str(exc), traceback.format_exc())
 
     st.session_state.running = False
-    time.sleep(0.05)
     st.rerun()
 
 else:
+    if st.session_state.run_error:
+        message, trace = st.session_state.run_error
+        st.error(f"Pipeline stopped: {message}")
+        with st.expander("Full traceback"):
+            st.code(trace)
+
     # idle state: show whatever's in session (finished run, or empty pending cards)
     stage_reached = 0
     if st.session_state.feedback:
@@ -425,12 +441,12 @@ else:
 
     render_card(
         "01", "Search Agent", "moss", "Scouting sources",
-        escape_for_html(st.session_state.search_results)[:1200] if stage_reached >= 1 else "",
+        escape_for_html(st.session_state.search_results[:1200]) if stage_reached >= 1 else "",
         dim=(stage_reached < 1),
     )
     render_card(
         "02", "Reader Agent", "moss", "Scraping the top result",
-        escape_for_html(st.session_state.scraped_content)[:1200] if stage_reached >= 2 else "",
+        escape_for_html(st.session_state.scraped_content[:1200]) if stage_reached >= 2 else "",
         dim=(stage_reached < 2),
     )
     render_card(
@@ -439,7 +455,7 @@ else:
         dim=(stage_reached < 3),
     )
     score = extract_score(st.session_state.feedback) if stage_reached >= 4 else ""
-    score_html = f'<div class="score-badge">{score}</div>' if score else ""
+    score_html = f'<div class="score-badge">{score}</div>\n\n' if score else ""
     render_card(
         "04", "Critic", "brick", "Verdict",
         (score_html + escape_for_html(st.session_state.feedback)) if stage_reached >= 4 else "",
